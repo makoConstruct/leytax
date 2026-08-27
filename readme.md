@@ -2,13 +2,13 @@
 
 A general parser for nice but familiar syntaxes.
 
-Handles unary operators, operator precedence, compound operators (eg `>=>` fish), multiline comments, structuring parens, and keyword match rules.
+Handles unary operators, operator precedence, compound operators (eg `>=>` fish), multiline comments, paren matching, and keyword match rules.
 
-Leytax languages will generally make commas and semicolons unnecessary in most situations, but for those situations where a separator is needed, commas can serve both roles.
+Commas are separators, which can interrupt match rules, though they're rarely needed.
 
-It's not whitespace sensitive. I'd like to [build](https://github.com/makoConstruct/language) a variation of leytax ("sylphtax") that has all of the above plus sensitivity to line breaks and indentation, but it's looking like it's going to be a really danged complex, and we anticipate that some people wont like it, partly due to that complexity, so leytax is being released separately first. If you want sylphtax, you can start building with leytax. If your language is reasonable and you keep to formatting, a leytax program will parse equivalently under a sylphtax parser.
+It's not whitespace sensitive. I'd like to [build](https://github.com/makoConstruct/language) a variation of leytax ("sylphtax") that has all of the above plus sensitivity to line breaks and indentation, but it's looking like it's going to be a really danged complex, and I'd anticipate that some people wont like it, partly due to that complexity, so leytax is being released separately first. If you want sylphtax, you can start building with leytax. If your sylphtax ast desugaring is well designed, and you keep to reasonable formatting, a leytax program will parse equivalently under a sylphtax parser.
 
-Vibecoded, Opus 5, and I haven't reviewed it or used it yet, but it has plenty of tests, and no unsafe, so as long as it performs well, there probably isn't really anything wrong with it!
+Currently entirely vibecoded (Opus 5), unreviewed, but tested.
 
 A Leytax syntax will usually look this type of way:
 
