@@ -389,7 +389,7 @@ fn the_readme_example() {
         "series(",
         // let a: bool = true
         "Let(operator(':' 'a' 'bool') 'true') ",
-        "comment('nothing prints') ",
+        "comment('prints nothing') ",
         // if a && !a { print("something") }
         "If1(operator('&&' 'a' unary('!' 'a')) ",
         "Block([Invocation('print' [str('something' '\"')])])) ",
@@ -398,8 +398,8 @@ fn the_readme_example() {
         // let inAdder = in $a + $b — `in`'s capture is trailing, so it is greedy over operators,
         // and `$` is an ordinary prefix operator.
         "Let('inAdder' In(operator('+' unary('$' 'a') unary('$' 'b')))) ",
-        r#"comment('\n\tprints 3, probably\n\twe can\'t be completely sure, since this isn\'t "#,
-        r#"actually a programming language\n\tit\'s just a syntax, right now.\n') "#,
+        r#"comment('\n\talso prints nothing, because this isn\'t a programming language\n\tit\'s "#,
+        r#"just a syntax\n\tyou could make it a programming language, if you wanted to\n') "#,
         // if !!a { print(f(1 2)) } else { print(error "what?") }
         "If(unary('!' unary('!' 'a')) ",
         "Block([Invocation('print' [Invocation('adder' ['1' '2'])])]) ",

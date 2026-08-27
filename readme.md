@@ -79,7 +79,7 @@ The Ast output here would be like:
 ```text
 series(
 	Let(operator(':' 'a' 'bool') 'true')
-	comment('nothing prints')
+	comment('prints nothing')
 	If1(
 		operator('&&' 'a' unary('!' 'a'))
 		Block([Invocation('print' [str('something' '"')])]))
@@ -87,7 +87,7 @@ series(
 		[operator(':' 'a' 'Int') operator(':' 'b' 'Int')]
 		operator('+' 'a' 'b')))
 	Let('inAdder' In(operator('+' unary('$' 'a') unary('$' 'b'))))
-	comment('\n\tprints 3, probably\n\twe can\'t be completely sure, since this isn\'t actually a programming language\n\tit\'s just a syntax, right now.\n')
+	comment('\n\talso prints nothing, because this isn\'t a programming language\n\tit\'s just a syntax\n\tyou could make it a programming language, if you wanted to\n')
 	If(
 		unary('!' unary('!' 'a'))
 		Block([Invocation('print' [Invocation('adder' ['1' '2'])])])
