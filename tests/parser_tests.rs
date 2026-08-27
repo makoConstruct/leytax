@@ -188,24 +188,34 @@ const INVOCATION: u16 = 10;
 const LET: u16 = 11;
 const FN: u16 = 12;
 const INDEX: u16 = 13;
+const IN: u16 = 14;
+const STRAY_IN: u16 = 15;
 
 fn lang() -> Config {
-    Config::default().with_rules(vec![
-        Rule::prefix(IF, "if $c $t else $e"),
-        Rule::prefix(IF1, "if $c $t"),
-        Rule::prefix(IF_NO_BODY, "if $c @eos"),
-        Rule::prefix(STRAY_IF, "if"),
-        Rule::prefix(ELSE_NO_IF, "else $x"),
-        Rule::prefix(STRAY_ELSE, "else"),
-        Rule::prefix(STRUCT, "struct $n { $f* }"),
-        Rule::prefix(STRAY_STRUCT, "struct"),
-        Rule::prefix(LET, "let $n = $v"),
-        Rule::prefix(FN, "fn $a* to $b"),
-        Rule::prefix(ROUND_BLOCK, "( $e* )"),
-        Rule::prefix(CURLY_BLOCK, "{ $e* }"),
-        Rule::postfix(INVOCATION, "( $a* )"),
-        Rule::postfix(INDEX, "[ $a* ]"),
-    ])
+    Config {
+        // `$` is an operator character, but nothing is registered on it by default. Making it a
+        // prefix operator is the whole of what `in $a + $b` needs from the operator table; `in`
+        // itself is an ordinary keyword rule. Tighter than `.`, so `$a.x` is a field of `$a`.
+        operators: OperatorTable::default().prefix(10, &["$"]),
+        rules: vec![
+            Rule::prefix(IF, "if $c $t else $e"),
+            Rule::prefix(IF1, "if $c $t"),
+            Rule::prefix(IF_NO_BODY, "if $c @eos"),
+            Rule::prefix(STRAY_IF, "if"),
+            Rule::prefix(ELSE_NO_IF, "else $x"),
+            Rule::prefix(STRAY_ELSE, "else"),
+            Rule::prefix(STRUCT, "struct $n { $f* }"),
+            Rule::prefix(STRAY_STRUCT, "struct"),
+            Rule::prefix(LET, "let $n = $v"),
+            Rule::prefix(FN, "fn $a* to $b"),
+            Rule::prefix(IN, "in $b"),
+            Rule::prefix(STRAY_IN, "in"),
+            Rule::prefix(ROUND_BLOCK, "( $e* )"),
+            Rule::prefix(CURLY_BLOCK, "{ $e* }"),
+            Rule::postfix(INVOCATION, "( $a* )"),
+            Rule::postfix(INDEX, "[ $a* ]"),
+        ],
+    }
 }
 
 /// The client's own tree. The parser never sees this type.
@@ -304,11 +314,15 @@ impl Builder for Lang {
             INDEX => N::Named("Index", vec![Arg::One(caps.one(0)), Arg::Seq(caps.seq(1))]),
             LET => N::Named("Let", vec![Arg::One(caps.one(0)), Arg::One(caps.one(1))]),
             FN => N::Named("Fn", vec![Arg::Seq(caps.seq(0)), Arg::One(caps.one(1))]),
+            // The lambda shorthand. Desugaring `$a` into a parameter list is the language's job,
+            // not the parser's — here `in` is just a keyword taking one trailing element.
+            IN => N::Named("In", vec![Arg::One(caps.one(0))]),
             IF_NO_BODY => return Err(LeyError::new(span, "'if' has no body")),
             STRAY_IF => return Err(LeyError::new(span, "stray 'if'")),
             ELSE_NO_IF => return Err(LeyError::new(span, "'else' without 'if'")),
             STRAY_ELSE => return Err(LeyError::new(span, "stray 'else'")),
             STRAY_STRUCT => return Err(LeyError::new(span, "stray 'struct'")),
+            STRAY_IN => return Err(LeyError::new(span, "stray 'in'")),
             _ => unreachable!(),
         })
     }
@@ -335,17 +349,36 @@ fn lerr(src: &str) -> String {
     }
 }
 
-/// The syntax example from the readme, lifted out of the file itself so the two can't drift.
-fn readme_example() -> &'static str {
+/// The first fenced block in the readme with this info string, lifted out of the file itself so
+/// the readme and the tests can't drift.
+fn readme_block(info: &str) -> &'static str {
     let md = include_str!("../readme.md");
     let after = md
-        .split_once("\n```\n")
-        .expect("the readme has a fenced block")
+        .split_once(&format!("\n```{info}\n"))
+        .unwrap_or_else(|| panic!("the readme has a ```{info} block"))
         .1;
     after
         .split_once("\n```")
-        .expect("the readme's first fence closes")
+        .expect("the readme's fence closes")
         .0
+}
+
+/// The readme prints the tree over several lines. Rejoin it: a line break stands in for the
+/// single space between siblings, except right after an opening bracket or before a closing one,
+/// where `show` puts nothing.
+fn unwrapped(s: &str) -> String {
+    let mut out = String::new();
+    for line in s.lines() {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if !out.is_empty() && !out.ends_with(['(', '[']) && !line.starts_with([')', ']']) {
+            out.push(' ');
+        }
+        out.push_str(line);
+    }
+    out
 }
 
 /// Every line of the readme's example, under the rule table above. If the example changes, this
@@ -356,14 +389,15 @@ fn the_readme_example() {
         "series(",
         // let a: bool = true
         "Let(operator(':' 'a' 'bool') 'true') ",
-        // if a { print("a was true") }
-        "If1('a' Block([Invocation('print' [str('a was true' '\"')])])) ",
-        // if a & !a { print("something") }
-        "If1(operator('&' 'a' unary('!' 'a')) ",
+        "comment('nothing prints') ",
+        // if a && !a { print("something") }
+        "If1(operator('&&' 'a' unary('!' 'a')) ",
         "Block([Invocation('print' [str('something' '\"')])])) ",
-        "comment('so nothing prints') ",
-        // let f = fn a:b b:c to a + b — the params are bounded by the literal `to`.
+        // let adder = fn a:Int b:Int to a + b — the params are bounded by the literal `to`.
         "Let('adder' Fn([operator(':' 'a' 'Int') operator(':' 'b' 'Int')] operator('+' 'a' 'b'))) ",
+        // let inAdder = in $a + $b — `in`'s capture is trailing, so it is greedy over operators,
+        // and `$` is an ordinary prefix operator.
+        "Let('inAdder' In(operator('+' unary('$' 'a') unary('$' 'b')))) ",
         r#"comment('\n\tprints 3, probably\n\twe can\'t be completely sure, since this isn\'t "#,
         r#"actually a programming language\n\tit\'s just a syntax, right now.\n') "#,
         // if !!a { print(f(1 2)) } else { print(error "what?") }
@@ -378,7 +412,9 @@ fn the_readme_example() {
         "[operator(':' 'x' 'N') operator(':' 'y' 'N')])",
         ")",
     );
-    assert_eq!(lshow(readme_example()), want);
+    assert_eq!(lshow(readme_block("python")), want);
+    // And the readme prints that same tree, so it can't drift either.
+    assert_eq!(unwrapped(readme_block("text")), want);
 }
 
 // --- the case the whole design turns on ------------------------------------
@@ -534,6 +570,27 @@ fn a_sequence_stops_at_the_literal_that_follows_it() {
 fn a_capture_wont_eat_a_literal_from_its_own_pattern() {
     // Without the guard, `$t` would swallow `else` and R0 could never match.
     assert_eq!(lshow("if a b else c"), "series(If('a' 'b' 'c'))");
+}
+
+#[test]
+fn the_in_lambda_is_just_a_keyword_and_a_prefix_operator() {
+    // The body is a trailing capture, so it is greedy over operators but still one element.
+    assert_eq!(
+        lshow("in $a + $b"),
+        "series(In(operator('+' unary('$' 'a') unary('$' 'b'))))"
+    );
+    // `$` binds tighter than any infix operator, so `$a.x` is a field of the parameter.
+    assert_eq!(
+        lshow("f(in $a.x)"),
+        "series(Invocation('f' [In(operator('.' unary('$' 'a') 'x'))]))"
+    );
+    // Juxtaposition ends it, like every other trailing capture.
+    assert_eq!(lshow("map(xs in $a b)"), {
+        "series(Invocation('map' ['xs' In(unary('$' 'a')) 'b']))"
+    });
+    // And the bare rule at the bottom of the ladder is what reserves the word.
+    assert_eq!(lerr("in"), "stray 'in'");
+    assert_eq!(lerr("in = 3"), "stray 'in'");
 }
 
 #[test]

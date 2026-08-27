@@ -1,32 +1,30 @@
 # leytax
 
-A parser for programming languages with a nice but familiar syntax.
+A general parser for nice but familiar syntaxes.
 
 Handles unary operators, operator precedence, compound operators (eg `>=>` fish), multiline comments, structuring parens, and keyword match rules.
 
 Leytax languages will generally make commas and semicolons unnecessary in most situations, but for those situations where a separator is needed, commas can serve both roles.
 
-It is *not* whitespace sensitive. We want to [build](https://github.com/makoConstruct/language) a variation of leytax ("sylphtax") that has all of the above plus sensitivity to line breaks and indentation, but it's looking like it's going to be a really danged complex, and we anticipate that some people wont like it, partly due to that complexity, so leytax is being released separately first. If you want sylphtax, you can start building with leytax. If your language is reasonable and you keep to formatting, a leytax program will compile with no modifications under a sylphtax parser.
+It's not whitespace sensitive. I'd like to [build](https://github.com/makoConstruct/language) a variation of leytax ("sylphtax") that has all of the above plus sensitivity to line breaks and indentation, but it's looking like it's going to be a really danged complex, and we anticipate that some people wont like it, partly due to that complexity, so leytax is being released separately first. If you want sylphtax, you can start building with leytax. If your language is reasonable and you keep to formatting, a leytax program will parse equivalently under a sylphtax parser.
 
 Vibecoded, Opus 5, and I haven't reviewed it or used it yet, but it has plenty of tests, and no unsafe, so as long as it performs well, there probably isn't really anything wrong with it!
 
-A Leytax syntax will usually be like this:
+A Leytax syntax will usually look this type of way:
 
-```
+```python
 let a: bool = true
-if a {
-	print("a was true")
-}
 
-if a & !a { print("something") }
-# so nothing prints
+# prints nothing
+if a && !a { print("something") }
 
 let adder = fn a:Int b:Int to a + b
+let inAdder = in $a + $b
 
 #{
-	prints 3, probably
-	we can't be completely sure, since this isn't actually a programming language
-	it's just a syntax, right now.
+	also prints nothing, because this isn't a programming language
+	it's just a syntax
+	you could make it a programming language, if you wanted to
 }
 if !!a {
 	print(adder(1 2))
@@ -42,7 +40,68 @@ struct Person {
 struct Point[N:Number] {x:N y:N}
 ```
 
-**Everything below this line was written by Opus5**
+That syntax isn't built in. Every operator, keyword, and construct, are parameters:
+
+```rust
+use leytree::*;
+
+let cfg = Config {
+	// `$` is an operator character, but the default table registers nothing on it.
+	// Tighter than `.`, so `$a.x` is a field of the parameter.
+	operators: OperatorTable::default().prefix(10, &["$"]),
+	rules: vec![
+		Rule::prefix(IF, "if $c $t else $e"),
+		Rule::prefix(IF1, "if $c $t"),
+		Rule::prefix(IF_NO_BODY, "if $c @eos"),
+		Rule::prefix(STRAY_IF, "if"),
+		Rule::prefix(ELSE_NO_IF, "else $x"),
+		Rule::prefix(STRAY_ELSE, "else"),
+		Rule::prefix(STRUCT, "struct $n { $f* }"),
+		Rule::prefix(STRAY_STRUCT, "struct"),
+		Rule::prefix(LET, "let $n = $v"),
+		Rule::prefix(FN, "fn $a* to $b"),
+		Rule::prefix(IN, "in $b"),
+		Rule::prefix(STRAY_IN, "in"),
+		Rule::prefix(ROUND_BLOCK, "( $e* )"),
+		Rule::prefix(CURLY_BLOCK, "{ $e* }"),
+		Rule::postfix(INVOCATION, "( $a* )"),
+		Rule::postfix(INDEX, "[ $a* ]"),
+	],
+};
+
+// `Lang` is your `Builder`, which provides your output ast node type as `Lang::Node`, constructors for the primitive ast types like `paren`, `operator`, `atom` etc, and a converter from groups of nodes matched by the match rules to `Result<Lang::Node, LeyError>`s.
+let ast = parse(src, &cfg, &mut Lang).unwrap();
+println!("{}", ast.show());
+```
+
+The Ast output here would be like:
+
+```text
+series(
+	Let(operator(':' 'a' 'bool') 'true')
+	comment('nothing prints')
+	If1(
+		operator('&&' 'a' unary('!' 'a'))
+		Block([Invocation('print' [str('something' '"')])]))
+	Let('adder' Fn(
+		[operator(':' 'a' 'Int') operator(':' 'b' 'Int')]
+		operator('+' 'a' 'b')))
+	Let('inAdder' In(operator('+' unary('$' 'a') unary('$' 'b'))))
+	comment('\n\tprints 3, probably\n\twe can\'t be completely sure, since this isn\'t actually a programming language\n\tit\'s just a syntax, right now.\n')
+	If(
+		unary('!' unary('!' 'a'))
+		Block([Invocation('print' [Invocation('adder' ['1' '2'])])])
+		Block([Invocation('print' [operator(':' 'to' 'error') str('what?' '"')])]))
+	Struct('Person' [operator(':' 'name' 'Text') operator(':' 'birthDate' 'DateTime')])
+	Struct(
+		Index('Point' [operator(':' 'N' 'Number')])
+		[operator(':' 'x' 'N') operator(':' 'y' 'N')])
+)
+```
+
+`Let`, `If1`, `Block` and the rest are nodes `Lang` built in its rule handler; the parser only ever handed it an id and a list of captures. The full definition, and the test that checks the tree above still comes out of the example above it, are in `tests/parser_tests.rs`.
+
+**Everything below this line was written by Opus 5**
 
 ## The shape of it
 
