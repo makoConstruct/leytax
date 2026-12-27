@@ -8,6 +8,9 @@
 // without caring which field they came out of.
 #![allow(clippy::vec_box)]
 
+/// A separate, compact re-implementation of everything below. Same API, same tests.
+pub mod compact;
+
 use std::collections::HashMap;
 use std::fmt;
 

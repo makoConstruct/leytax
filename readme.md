@@ -1,10 +1,10 @@
 # leytax
 
-A general parser for nice but familiar syntaxes.
+A general parser/parser library for nice but familiar syntaxes.
 
 Handles unary operators, operator precedence, compound operators (eg `>=>` fish), multiline comments, paren matching, and keyword match rules.
 
-Commas are separators, which can interrupt match rules, though they're rarely needed.
+Commas are separators, which can interrupt match rules, though they're (extraordinarily) rarely needed.
 
 It's not whitespace sensitive. I'd like to [build](https://github.com/makoConstruct/language) a variation of leytax ("sylphtax") that has all of the above plus sensitivity to line breaks and indentation, but it's looking like it's going to be a really danged complex, and I'd anticipate that some people wont like it, partly due to that complexity, so leytax is being released separately first. If you want sylphtax, you can start building with leytax. If your sylphtax ast desugaring is well designed, and you keep to reasonable formatting, a leytax program will parse equivalently under a sylphtax parser.
 
